@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система учёта заявок ТП</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <!-- Шапка -->
+    <header class="header">
+        <div class="container">
+            <h1><i class="fas fa-headset"></i> Техподдержка</h1>
+            <div class="user-info">
+                <span id="userName">Не авторизован</span>
+                <span id="userRole" class="user-role"></span>
+                <button id="logoutBtn" class="btn btn-secondary" style="display: none;">Выйти</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Форма авторизации -->
+    <div id="loginSection" class="section active">
+        <div class="container">
+            <div class="auth-form">
+                <h2>Вход в систему</h2>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label>Логин:</label>
+                        <input type="text" id="username" value="admin" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Пароль:</label>
+                        <input type="password" id="password" value="admin123" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Войти</button>
+                </form>
+                <div class="test-accounts">
+                    <h3>Тестовые аккаунты:</h3>
+                    <p><strong>Админ:</strong> admin / admin123</p>
+                    <p><strong>Специалист:</strong> tech1 / tech123</p>
+                    <p><strong>Пользователь:</strong> user1 / user123</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Основной интерфейс -->
+    <div id="mainSection" class="section">
+        <div class="container">
+            <!-- Навигация -->
+            <nav class="nav-tabs" id="navTabs">
+                <!-- Для пользователей (user) -->
+                <button class="tab-btn active" onclick="switchTab('tickets', event)" id="myTicketsTab">Мои заявки</button>
+                <button class="tab-btn" onclick="switchTab('create', event)" id="createTicketTab">Создать заявку</button>
+                
+                <!-- Для специалистов (tech) -->
+                <button class="tab-btn" onclick="switchTab('all', event)" id="allTicketsTab" style="display: none;">Все заявки</button>
+                <button class="tab-btn" onclick="switchTab('assigned', event)" id="assignedTicketsTab" style="display: none;">Назначенные мне</button>
+                
+                <!-- Для администраторов (admin) -->
+                <button class="tab-btn" onclick="switchTab('all', event)" id="adminAllTicketsTab" style="display: none;">Все заявки</button>
+                <button class="tab-btn" onclick="switchTab('stats', event)" id="statsTabBtn" style="display: none;">Статистика</button>
+            </nav>
+
+            <!-- Создание заявки -->
+            <div id="createTab" class="tab-content">
+                <h2>Создать новую заявку</h2>
+                <form id="createTicketForm">
+                    <div class="form-group">
+                        <label>Заголовок:</label>
+                        <input type="text" id="ticketTitle" required placeholder="Введите заголовок заявки">
+                    </div>
+                    <div class="form-group">
+                        <label>Описание проблемы:</label>
+                        <textarea id="ticketDescription" rows="4" required placeholder="Подробно опишите проблему"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Категория:</label>
+                        <select id="ticketCategory">
+                            <option value="Software">ПО</option>
+                            <option value="Hardware">Железо</option>
+                            <option value="Network">Сеть</option>
+                            <option value="General">Общее</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Приоритет:</label>
+                        <select id="ticketPriority">
+                            <option value="Low">Низкий</option>
+                            <option value="Medium" selected>Средний</option>
+                            <option value="High">Высокий</option>
+                            <option value="Critical">Критический</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Создать заявку</button>
+                </form>
+            </div>
+
+            <!-- Мои заявки -->
+            <div id="ticketsTab" class="tab-content active">
+                <div class="section-header">
+                    <h2>Мои заявки</h2>
+                    <button onclick="loadTickets()" class="btn btn-secondary">
+                        <i class="fas fa-sync-alt"></i> Обновить
+                    </button>
+                </div>
+                <div id="ticketsList" class="tickets-container">
+                    <!-- Заявки будут здесь -->
+                </div>
+            </div>
+
+            <!-- Все заявки -->
+            <div id="allTab" class="tab-content">
+                <div class="section-header">
+                    <h2>Все заявки</h2>
+                    <button onclick="loadAllTickets()" class="btn btn-secondary">
+                        <i class="fas fa-sync-alt"></i> Обновить
+                    </button>
+                </div>
+                <div id="allTicketsList" class="tickets-container">
+                    <!-- Все заявки будут здесь -->
+                </div>
+            </div>
+
+            <!-- Назначенные заявки -->
+            <div id="assignedTab" class="tab-content">
+                <div class="section-header">
+                    <h2>Заявки, назначенные мне</h2>
+                    <button onclick="loadAssignedTickets()" class="btn btn-secondary">
+                        <i class="fas fa-sync-alt"></i> Обновить
+                    </button>
+                </div>
+                <div id="assignedTicketsList" class="tickets-container">
+                    <!-- Назначенные заявки будут здесь -->
+                </div>
+            </div>
+
+            <!-- Статистика -->
+            <div id="statsTab" class="tab-content">
+                <h2>Статистика системы</h2>
+
+                <div class="stats-overview">
+                    <div class="stats-section">
+                        <h3><i class="fas fa-chart-bar"></i> Общая статистика</h3>
+                        <div id="statsContainer" class="stats-grid">
+                            <!-- Статистика будет здесь -->
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3><i class="fas fa-clock"></i> Эффективность работы</h3>
+                        <div id="efficiencyContainer" class="stats-grid">
+                            <!-- Эффективность будет здесь -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-details">
+                    <div class="stats-row">
+                        <div class="stats-column">
+                            <div class="stats-section">
+                                <h3><i class="fas fa-tags"></i> Распределение по категориям</h3>
+                                <div id="categoriesContainer" class="categories-grid">
+                                    <!-- Категории будут здесь -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stats-column">
+                            <div class="stats-section">
+                                <h3><i class="fas fa-exclamation-triangle"></i> Распределение по приоритетам</h3>
+                                <div id="prioritiesContainer" class="priorities-grid">
+                                    <!-- Приоритеты будут здесь -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-row">
+                        <div class="stats-column">
+                            <div class="stats-section">
+                                <h3><i class="fas fa-users"></i> Статистика специалистов</h3>
+                                <div id="techStatsContainer" class="tech-stats">
+                                    <!-- Статистика специалистов будет здесь -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stats-column">
+                            <div class="stats-section">
+                                <h3><i class="fas fa-chart-line"></i> Активность за последние 7 дней</h3>
+                                <div id="dailyStatsContainer" class="daily-stats">
+                                    <!-- Ежедневная статистика будет здесь -->
+                                </div>
+                            </div>
+
+                            <div class="stats-section">
+                                <h3><i class="fas fa-hourglass-half"></i> Время решения заявок</h3>
+                                <div id="resolutionStatsContainer" class="resolution-stats">
+                                    <!-- Статистика времени решения будет здесь -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для управления заявкой -->
+    <div id="ticketModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2>Управление заявкой #<span id="modalTicketId"></span></h2>
+            <div id="modalContent">
+                <!-- Содержимое модального окна -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Уведомления -->
+    <div id="notification" class="notification"></div>
+
+    <script>
+        let currentUser = null;
+        let allTechs = [];
+
+        // Инициализация
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            document.getElementById('createTicketForm').addEventListener('submit', handleCreateTicket);
+            document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+            checkAuth();
+        });
+
+        // Проверка авторизации
+        async function checkAuth() {
+            try {
+                const response = await fetch('/api/check-auth');
+                const data = await response.json();
+
+                if (data.success) {
+                    currentUser = data.user;
+                    sessionStorage.setItem('user', JSON.stringify(data.user));
+                    updateUI();
+                    loadTickets();
+                    if (currentUser.role === 'admin' || currentUser.role === 'tech') {
+                        loadTechs();
+                    }
+                }
+            } catch (error) {
+                console.log('Пользователь не авторизован');
+            }
+        }
+
+        // Загрузка специалистов
+        async function loadTechs() {
+            try {
+                const response = await fetch('/api/technicians');
+                const data = await response.json();
+                if (data.success && data.techs) {
+                    allTechs = data.techs;
+                }
+            } catch (error) {
+                console.error('Error loading technicians:', error);
+            }
+        }
+
+        // Авторизация
+        async function handleLogin(e) {
+            e.preventDefault();
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        username,
+                        password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentUser = data.user;
+                    sessionStorage.setItem('user', JSON.stringify(data.user));
+                    showNotification('Успешный вход!', 'success');
+                    updateUI();
+                    loadTickets();
+                    if (currentUser.role === 'admin' || currentUser.role === 'tech') {
+                        loadTechs();
+                    }
+                } else {
+                    showNotification(data.message || 'Неверный логин или пароль', 'error');
+                }
+            } catch (error) {
+                showNotification('Ошибка соединения', 'error');
+                console.error('Login error:', error);
+            }
+        }
+
+        // Выход
+        async function handleLogout() {
+            try {
+                await fetch('/api/logout');
+                currentUser = null;
+                sessionStorage.removeItem('user');
+                showNotification('Вы вышли из системы', 'info');
+                updateUI();
+            } catch (error) {
+                showNotification('Ошибка при выходе', 'error');
+            }
+        }
+
+        // Обновление интерфейса
+        function updateUI() {
+            const loginSection = document.getElementById('loginSection');
+            const mainSection = document.getElementById('mainSection');
+            const userName = document.getElementById('userName');
+            const userRole = document.getElementById('userRole');
+            const logoutBtn = document.getElementById('logoutBtn');
+            
+            // Элементы вкладок
+            const myTicketsTab = document.getElementById('myTicketsTab');
+            const createTicketTab = document.getElementById('createTicketTab');
+            const allTicketsTab = document.getElementById('allTicketsTab');
+            const assignedTicketsTab = document.getElementById('assignedTicketsTab');
+            const adminAllTicketsTab = document.getElementById('adminAllTicketsTab');
+            const statsTabBtn = document.getElementById('statsTabBtn');
+
+            if (currentUser) {
+                loginSection.classList.remove('active');
+                mainSection.classList.add('active');
+                userName.textContent = currentUser.full_name;
+                userRole.textContent = `(${getRoleText(currentUser.role)})`;
+                userRole.style.display = 'inline';
+                logoutBtn.style.display = 'block';
+
+                // Сначала скрываем все вкладки
+                myTicketsTab.style.display = 'none';
+                createTicketTab.style.display = 'none';
+                allTicketsTab.style.display = 'none';
+                assignedTicketsTab.style.display = 'none';
+                adminAllTicketsTab.style.display = 'none';
+                statsTabBtn.style.display = 'none';
+
+                // Показываем вкладки в зависимости от роли
+                if (currentUser.role === 'admin') {
+                    // Админ: только "Все заявки" и "Статистика"
+                    adminAllTicketsTab.style.display = 'block';
+                    statsTabBtn.style.display = 'block';
+                    // По умолчанию открываем "Все заявки"
+                    safeSwitchTab('all');
+                } else if (currentUser.role === 'tech') {
+                    // Специалист: "Все заявки" и "Назначенные мне"
+                    allTicketsTab.style.display = 'block';
+                    assignedTicketsTab.style.display = 'block';
+                    statsTabBtn.style.display = 'block';
+                    // По умолчанию открываем "Все заявки"
+                    safeSwitchTab('all');
+                } else {
+                    // Пользователь: "Мои заявки" и "Создать заявку"
+                    myTicketsTab.style.display = 'block';
+                    createTicketTab.style.display = 'block';
+                    // По умолчанию открываем "Мои заявки"
+                    safeSwitchTab('tickets');
+                }
+            } else {
+                loginSection.classList.add('active');
+                mainSection.classList.remove('active');
+                userName.textContent = 'Не авторизован';
+                userRole.style.display = 'none';
+                logoutBtn.style.display = 'none';
+            }
+        }
+
+        // Безопасное переключение вкладок (без события)
+        function safeSwitchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+
+            // Активируем кнопку с нужным tabName
+            const targetBtns = document.querySelectorAll(`.tab-btn[onclick*="${tabName}"]`);
+            if (targetBtns.length > 0) {
+                // Активируем первую найденную кнопку
+                targetBtns[0].classList.add('active');
+            }
+
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            if (tabName === 'all') {
+                loadAllTickets();
+            } else if (tabName === 'assigned') {
+                loadAssignedTickets();
+            } else if (tabName === 'stats') {
+                loadStats();
+            } else if (tabName === 'tickets') {
+                loadTickets();
+            }
+        }
+
+        // Переключение вкладок (с событием)
+        function switchTab(tabName, event) {
+            if (event) {
+                event.preventDefault();
+            }
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+
+            if (event && event.target) {
+                event.target.classList.add('active');
+            } else {
+                // Если события нет, находим первую кнопку по tabName
+                const targetBtns = document.querySelectorAll(`.tab-btn[onclick*="${tabName}"]`);
+                if (targetBtns.length > 0) {
+                    targetBtns[0].classList.add('active');
+                }
+            }
+
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            if (tabName === 'all') {
+                loadAllTickets();
+            } else if (tabName === 'assigned') {
+                loadAssignedTickets();
+            } else if (tabName === 'stats') {
+                loadStats();
+            } else if (tabName === 'tickets') {
+                loadTickets();
+            }
+        }
+
+        // Загрузка заявок пользователя
+        async function loadTickets() {
+            try {
+                const response = await fetch('/api/tickets');
+                const data = await response.json();
+
+                if (data.success) {
+                    displayTickets(data.tickets, 'ticketsList', true);
+                } else {
+                    showNotification(data.message || 'Ошибка загрузки заявок', 'error');
+                }
+            } catch (error) {
+                showNotification('Ошибка загрузки заявок', 'error');
+            }
+        }
+
+        // Загрузка всех заявок
+        async function loadAllTickets() {
+            try {
+                const response = await fetch('/api/tickets');
+                const data = await response.json();
+
+                if (data.success) {
+                    displayTickets(data.tickets, 'allTicketsList', false);
+                } else {
+                    showNotification(data.message || 'Ошибка загрузки заявок', 'error');
+                }
+            } catch (error) {
+                showNotification('Ошибка загрузки заявок', 'error');
+            }
+        }
+
+        // Загрузка назначенных заявок
+        async function loadAssignedTickets() {
+            try {
+                const response = await fetch('/api/tickets');
+                const data = await response.json();
+
+                if (data.success && data.tickets) {
+                    const assignedTickets = data.tickets.filter(ticket =>
+                        ticket.assigned_to === currentUser.id
+                    );
+                    displayTickets(assignedTickets, 'assignedTicketsList', false);
+                } else {
+                    showNotification(data.message || 'Ошибка загрузки заявок', 'error');
+                }
+            } catch (error) {
+                showNotification('Ошибка загрузки заявок', 'error');
+            }
+        }
+
+        // Создание заявки
+        async function handleCreateTicket(e) {
+            e.preventDefault();
+
+            const title = document.getElementById('ticketTitle').value.trim();
+            const description = document.getElementById('ticketDescription').value.trim();
+            const category = document.getElementById('ticketCategory').value;
+            const priority = document.getElementById('ticketPriority').value;
+
+            if (!title) {
+                showNotification('Введите заголовок заявки', 'error');
+                return;
+            }
+
+            if (!description) {
+                showNotification('Введите описание проблемы', 'error');
+                return;
+            }
+
+            const ticketData = {
+                title: title,
+                description: description,
+                category: category,
+                priority: priority
+            };
+
+            try {
+                const response = await fetch('/api/tickets', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(ticketData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotification('Заявка успешно создана!', 'success');
+                    document.getElementById('createTicketForm').reset();
+                    loadTickets();
+                    safeSwitchTab('tickets');
+                } else {
+                    showNotification(data.message || 'Ошибка при создании заявки', 'error');
+                }
+            } catch (error) {
+                showNotification('Ошибка при создании заявки', 'error');
+            }
+        }
+
+        // Загрузка статистики
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+
+                if (data.success) {
+                    displayStats(data);
+                } else {
+                    showNotification(data.message || 'Ошибка загрузки статистики', 'error');
+                }
+            } catch (error) {
+                showNotification('Ошибка загрузки статистики', 'error');
+            }
+        }
+
+        // Отображение заявок
+        function displayTickets(tickets, containerId, isUserView = false) {
+            const container = document.getElementById(containerId);
+
+            if (!tickets || tickets.length === 0) {
+                container.innerHTML = '<div class="no-tickets">Заявки не найдены</div>';
+                return;
+            }
+
+            container.innerHTML = tickets.map(ticket => `
+            <div class="ticket-card" data-ticket-id="${ticket.ticket_id}">
+                <div class="ticket-header">
+                    <div>
+                        <div class="ticket-title">${escapeHtml(ticket.title)}</div>
+                        <div class="ticket-description">${escapeHtml(ticket.description)}</div>
+                    </div>
+                    <div class="ticket-meta">
+                        <span class="ticket-badge badge-status-${ticket.status.replace(' ', '')}">${getStatusText(ticket.status)}</span>
+                        <span class="ticket-badge badge-priority-${ticket.priority}">${getPriorityText(ticket.priority)}</span>
+                    </div>
+                </div>
+                <div class="ticket-info">
+                    <small>Категория: ${ticket.category} | Создана: ${formatDate(ticket.created_at)}</small>
+                    ${ticket.assigned_to_name ? `<br><small>Исполнитель: ${escapeHtml(ticket.assigned_to_name)}</small>` : '<br><small>Исполнитель: Не назначен</small>'}
+                    ${ticket.resolution ? `<br><small>Решение: ${escapeHtml(ticket.resolution)}</small>` : ''}
+                    ${ticket.time_spent ? `<br><small>Затраченное время: ${ticket.time_spent} ч.</small>` : ''}
+                </div>
+                <div class="ticket-actions">
+                    ${!isUserView ? getTicketActions(ticket) : ''}
+                </div>
+            </div>
+        `).join('');
+
+        // Добавляем обработчики событий для кнопок
+        if (!isUserView) {
+            document.querySelectorAll('.ticket-card').forEach(card => {
+                const ticketId = card.dataset.ticketId;
+                const ticket = tickets.find(t => t.ticket_id == ticketId);
+                
+                const manageBtn = card.querySelector('.btn-manage');
+                if (manageBtn) {
+                    manageBtn.addEventListener('click', () => openManageModal(ticket));
+                }
+                
+                const takeBtn = card.querySelector('.btn-take');
+                if (takeBtn) {
+                    takeBtn.addEventListener('click', () => takeTicket(ticketId));
+                }
+                
+                const deleteBtn = card.querySelector('.btn-delete');
+                if (deleteBtn) {
+                    deleteBtn.addEventListener('click', () => deleteTicket(ticketId));
+                }
+            });
+        }
+    }
+
+    // Получение действий для заявки
+    function getTicketActions(ticket) {
+        let actions = '';
+        
+        if (currentUser.role === 'admin') {
+            actions += `<button class="btn btn-primary btn-manage">Управлять</button>`;
+            actions += `<button class="btn btn-danger btn-delete">Удалить</button>`;
+        } else if (currentUser.role === 'tech') {
+            if (!ticket.assigned_to || ticket.assigned_to === currentUser.id) {
+                actions += `<button class="btn btn-primary btn-manage">Управлять</button>`;
+            }
+            if (!ticket.assigned_to) {
+                actions += `<button class="btn btn-success btn-take">Взять в работу</button>`;
+            }
+        }
+        
+        return actions;
+    }
+
+    // Взять заявку в работу
+    async function takeTicket(ticketId) {
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/take`, {
+                method: 'POST'
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showNotification('Заявка взята в работу!', 'success');
+                loadAllTickets();
+                loadAssignedTickets();
+            } else {
+                showNotification(data.message || 'Ошибка при взятии заявки', 'error');
+            }
+        } catch (error) {
+            showNotification('Ошибка при взятии заявки', 'error');
+        }
+    }
+
+    // Удалить заявку
+    async function deleteTicket(ticketId) {
+        if (!confirm('Вы уверены, что хотите удалить эту заявку?')) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}`, {
+                method: 'DELETE'
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showNotification('Заявка удалена!', 'success');
+                loadAllTickets();
+            } else {
+                showNotification(data.message || 'Ошибка при удалении заявки', 'error');
+            }
+        } catch (error) {
+            showNotification('Ошибка при удалении заявки', 'error');
+        }
+    }
+
+    // Открыть модальное окно управления
+    function openManageModal(ticket) {
+        document.getElementById('modalTicketId').textContent = ticket.ticket_id;
+        
+        let modalContent = `
+            <div class="ticket-details">
+                <h3>${escapeHtml(ticket.title)}</h3>
+                <p><strong>Описание:</strong> ${escapeHtml(ticket.description)}</p>
+                <p><strong>Категория:</strong> ${ticket.category}</p>
+                <p><strong>Приоритет:</strong> ${getPriorityText(ticket.priority)}</p>
+                <p><strong>Статус:</strong> ${getStatusText(ticket.status)}</p>
+                <p><strong>Создана:</strong> ${formatDate(ticket.created_at)}</p>
+                ${ticket.assigned_to_name ? `<p><strong>Исполнитель:</strong> ${escapeHtml(ticket.assigned_to_name)}</p>` : ''}
+                ${ticket.resolution ? `<p><strong>Решение:</strong> ${escapeHtml(ticket.resolution)}</p>` : ''}
+                ${ticket.time_spent ? `<p><strong>Затраченное время:</strong> ${ticket.time_spent} ч.</p>` : ''}
+            </div>
+            <div class="ticket-controls">
+                <h4>Управление заявкой</h4>
+                <form id="manageTicketForm">
+                    <div class="form-group">
+                        <label>Статус:</label>
+                        <select id="manageStatus">
+                            <option value="Open" ${ticket.status === 'Open' ? 'selected' : ''}>Открыта</option>
+                            <option value="In Progress" ${ticket.status === 'In Progress' ? 'selected' : ''}>В работе</option>
+                            <option value="Resolved" ${ticket.status === 'Resolved' ? 'selected' : ''}>Решена</option>
+                            <option value="Closed" ${ticket.status === 'Closed' ? 'selected' : ''}>Закрыта</option>
+                        </select>
+                    </div>
+        `;
+        
+        if (currentUser.role === 'admin') {
+            modalContent += `
+                <div class="form-group">
+                    <label>Назначить специалиста:</label>
+                    <select id="manageAssignee">
+                        <option value="">Не назначен</option>
+                        ${allTechs.map(tech => `
+                            <option value="${tech.user_id}" ${ticket.assigned_to == tech.user_id ? 'selected' : ''}>
+                                ${escapeHtml(tech.full_name)}
+                            </option>
+                        `).join('')}
+                    </select>
+                </div>
+            `;
+        }
+        
+        modalContent += `
+            <div class="form-group">
+                <label>Решение:</label>
+                <textarea id="manageResolution" rows="3">${ticket.resolution || ''}</textarea>
+            </div>
+            <div class="form-group">
+                <label>Затраченное время (часы):</label>
+                <input type="number" id="manageTimeSpent" step="0.5" min="0" value="${ticket.time_spent || 0}">
+            </div>
+            <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+        </form>
+    </div>
+`;
+
+        document.getElementById('modalContent').innerHTML = modalContent;
+        document.getElementById('ticketModal').style.display = 'block';
+        
+        document.getElementById('manageTicketForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            updateTicket(ticket.ticket_id);
+        });
+    }
+
+    // Обновление заявки
+    async function updateTicket(ticketId) {
+        const formData = {
+            status: document.getElementById('manageStatus').value,
+            resolution: document.getElementById('manageResolution').value,
+            time_spent: parseFloat(document.getElementById('manageTimeSpent').value) || 0
+        };
+        
+        if (currentUser.role === 'admin') {
+            const assignee = document.getElementById('manageAssignee').value;
+            formData.assigned_to = assignee ? parseInt(assignee) : null;
+        }
+        
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showNotification('Заявка обновлена!', 'success');
+                closeModal();
+                loadAllTickets();
+                loadAssignedTickets();
+                loadTickets();
+            } else {
+                showNotification(data.message || 'Ошибка при обновлении заявки', 'error');
+            }
+        } catch (error) {
+            showNotification('Ошибка при обновлении заявки', 'error');
+        }
+    }
+
+    // Закрыть модальное окно
+    function closeModal() {
+        document.getElementById('ticketModal').style.display = 'none';
+    }
+
+    // Функция отображения статистики
+    function displayStats(data) {
+        const stats = data.stats || {};
+        const categories = data.categories || [];
+        const priorities = data.priorities || [];
+        const techStats = data.tech_stats || [];
+        const dailyStats = data.daily_stats || [];
+        
+        const totalCompleted = (stats.resolved || 0) + (stats.closed || 0);
+        const completionRate = stats.total > 0 ? Math.round((totalCompleted / stats.total) * 100) : 0;
+        const avgTime = stats.avg_time ? parseFloat(stats.avg_time).toFixed(1) : '0.0';
+        const totalTime = stats.total_time ? parseFloat(stats.total_time).toFixed(1) : '0.0';
+        
+        // Общая статистика
+        document.getElementById('statsContainer').innerHTML = `
+            <div class="stat-card">
+                <span class="stat-number">${stats.total || 0}</span>
+                <span class="stat-label">Всего заявок</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number">${stats.open || 0}</span>
+                <span class="stat-label">Открытые</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number">${stats.in_progress || 0}</span>
+                <span class="stat-label">В работе</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number">${stats.resolved || 0}</span>
+                <span class="stat-label">Решённые</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number">${stats.closed || 0}</span>
+                <span class="stat-label">Закрытые</span>
+            </div>
+        `;
+        
+        // Эффективность работы
+        document.getElementById('efficiencyContainer').innerHTML = `
+            <div class="efficiency-card">
+                <span class="efficiency-value">${completionRate}%</span>
+                <span class="efficiency-label">Завершённые заявки</span>
+            </div>
+            <div class="efficiency-card">
+                <span class="efficiency-value">${avgTime} ч</span>
+                <span class="efficiency-label">Среднее время</span>
+            </div>
+            <div class="efficiency-card">
+                <span class="efficiency-value">${totalTime} ч</span>
+                <span class="efficiency-label">Общее время</span>
+            </div>
+        `;
+        
+        // Категории
+        document.getElementById('categoriesContainer').innerHTML = categories.map(cat => `
+            <div class="category-card">
+                <span class="category-name">${cat.category}</span>
+                <span class="category-count">${cat.count}</span>
+            </div>
+        `).join('') || '<div class="no-tickets">Нет данных по категориям</div>';
+        
+        // Приоритеты
+        document.getElementById('prioritiesContainer').innerHTML = priorities.map(prio => {
+            const percentage = stats.total > 0 ? Math.round((prio.count / stats.total) * 100) : 0;
+            return `
+                <div class="priority-card">
+                    <span class="priority-name">${getPriorityText(prio.priority)}</span>
+                    <span class="priority-count">${prio.count} (${percentage}%)</span>
+                </div>
+            `;
+        }).join('') || '<div class="no-tickets">Нет данных по приоритетам</div>';
+        
+        // Специалисты
+        document.getElementById('techStatsContainer').innerHTML = techStats.map(tech => {
+            const completionRate = tech.total_tickets > 0 ? 
+                Math.round(((tech.closed_tickets || 0) + (tech.resolved_tickets || 0)) / tech.total_tickets * 100) : 0;
+            
+            return `
+                <div class="tech-stat-card">
+                    <h4>${tech.full_name || 'Не назначен'}</h4>
+                    <div class="tech-stat-details">
+                        <div class="tech-stat-item">
+                            <span class="tech-stat-value">${tech.total_tickets || 0}</span>
+                            <span class="tech-stat-label">Всего заявок</span>
+                        </div>
+                        <div class="tech-stat-item">
+                            <span class="tech-stat-value">${(tech.closed_tickets || 0) + (tech.resolved_tickets || 0)}</span>
+                            <span class="tech-stat-label">Завершено</span>
+                        </div>
+                        <div class="tech-stat-item">
+                            <span class="tech-stat-value">${completionRate}%</span>
+                            <span class="tech-stat-label">Эффективность</span>
+                        </div>
+                        <div class="tech-stat-item">
+                            <span class="tech-stat-value">${tech.avg_time ? parseFloat(tech.avg_time).toFixed(1) : '0.0'} ч</span>
+                            <span class="tech-stat-label">Среднее время</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('') || '<div class="no-tickets">Нет данных по специалистам</div>';
+        
+        // Ежедневная статистика
+        document.getElementById('dailyStatsContainer').innerHTML = dailyStats.map(day => {
+            const date = new Date(day.date);
+            const formattedDate = date.toLocaleDateString('ru-RU', { 
+                day: '2-digit', 
+                month: '2-digit' 
+            });
+            
+            return `
+                <div class="daily-stat-card">
+                    <span class="daily-date">${formattedDate}</span>
+                    <div class="daily-numbers">
+                        <span class="daily-created">+${day.created || 0}</span>
+                        <span class="daily-completed">✓${day.completed || 0}</span>
+                    </div>
+                </div>
+            `;
+        }).join('') || '<div class="no-tickets">Нет данных за последние 7 дней</div>';
+    }
+
+    // Вспомогательные функции
+    function getRoleText(role) {
+        const roles = {
+            'admin': 'Администратор',
+            'tech': 'Специалист',
+            'user': 'Пользователь'
+        };
+        return roles[role] || role;
+    }
+
+    function getStatusText(status) {
+        const statuses = {
+            'Open': 'Открыта',
+            'In Progress': 'В работе',
+            'Resolved': 'Решена',
+            'Closed': 'Закрыта'
+        };
+        return statuses[status] || status;
+    }
+
+    function getPriorityText(priority) {
+        const priorities = {
+            'Low': 'Низкий',
+            'Medium': 'Средний',
+            'High': 'Высокий',
+            'Critical': 'Критический'
+        };
+        return priorities[priority] || priority;
+    }
+
+    function formatDate(dateString) {
+        try {
+            return new Date(dateString).toLocaleDateString('ru-RU');
+        } catch (e) {
+            return dateString;
+        }
+    }
+
+    function escapeHtml(unsafe) {
+        if (typeof unsafe !== 'string') return unsafe;
+        return unsafe
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function showNotification(message, type = 'info') {
+        const notification = document.getElementById('notification');
+        notification.textContent = message;
+        notification.className = `notification ${type} show`;
+        
+        setTimeout(() => {
+            notification.classList.remove('show');
+        }, 3000);
+    }
+
+    // Закрытие модального окна при клике вне его
+    window.onclick = function(event) {
+        const modal = document.getElementById('ticketModal');
+        if (event.target == modal) {
+            closeModal();
+        }
+    }
+    </script>
+</body>
+
+</html>
